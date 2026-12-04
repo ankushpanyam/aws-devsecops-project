@@ -10,6 +10,7 @@ resource "aws_security_group" "app" {
 
 resource "aws_vpc_security_group_ingress_rule" "app_http_in" {
   security_group_id = aws_security_group.app.id
+  description       = "HTTP to the app from my IP only"
   cidr_ipv4         = var.my_ip
   from_port         = 80
   ip_protocol       = "tcp"
@@ -19,9 +20,10 @@ resource "aws_vpc_security_group_ingress_rule" "app_http_in" {
 
 resource "aws_vpc_security_group_egress_rule" "app_https_out" {
   security_group_id = aws_security_group.app.id
+  description       = "HTTPS out for ECR image pulls, SSM, and package installs"
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "tcp" # semantically equivalent to all ports
   from_port         = 443
+  ip_protocol       = "tcp"
   to_port           = 443
 }
 
