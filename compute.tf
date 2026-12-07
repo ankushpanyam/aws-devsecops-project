@@ -41,6 +41,8 @@ data "aws_ami" "al2023" {
 
 
 resource "aws_instance" "app" {
+  # checkov:skip=CKV_AWS_135:t3 instance types are EBS-optimized by default; setting is redundant.
+  # checkov:skip=CKV_AWS_126:Detailed monitoring costs extra; basic 5-minute CloudWatch metrics are sufficient for a dev server.
   ami                         = data.aws_ami.al2023.id
   instance_type               = "t3.micro"
   subnet_id                   = aws_subnet.public_a.id

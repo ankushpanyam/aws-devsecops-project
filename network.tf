@@ -1,4 +1,5 @@
 resource "aws_vpc" "main_vpc" {
+  # checkov:skip=CKV2_AWS_11:Deferred - VPC flow logs planned for Week 5 monitoring.
   cidr_block = "10.0.0.0/16"
 
 
@@ -20,7 +21,7 @@ resource "aws_default_security_group" "default" {
 resource "aws_subnet" "public_a" {
   vpc_id     = aws_vpc.main_vpc.id
   cidr_block = "10.0.1.0/24"
-
+  # checkov:skip=CKV_AWS_130:Public subnet by design - app server needs a public IP for internet access without a NAT gateway (cost decision); exposure limited by security group.
   availability_zone       = "us-east-2a"
   map_public_ip_on_launch = true
 
@@ -32,7 +33,7 @@ resource "aws_subnet" "public_a" {
 resource "aws_subnet" "public_b" {
   vpc_id     = aws_vpc.main_vpc.id
   cidr_block = "10.0.2.0/24"
-
+  # checkov:skip=CKV_AWS_130:Public subnet by design - app server needs a public IP for internet access without a NAT gateway (cost decision); exposure limited by security group.
   availability_zone       = "us-east-2b"
   map_public_ip_on_launch = true
 

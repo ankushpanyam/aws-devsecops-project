@@ -11,6 +11,9 @@ provider "aws" {
 }
 
 resource "aws_s3_bucket" "tfstate" {
+  # checkov:skip=CKV_AWS_144:Cross-region replication not justified for a single-user dev state bucket; versioning covers accidental changes.
+  # checkov:skip=CKV_AWS_18:Access logging requires a separate log bucket; CloudTrail (Week 5) will provide API-level visibility.
+  # checkov:skip=CKV2_AWS_62:No downstream process needs to react to state file changes.
   bucket = "ankush-devsecops-tfstate-111"
 
   tags = {
@@ -31,6 +34,7 @@ resource "aws_s3_bucket_public_access_block" "tfstate" {
 }
 
 resource "aws_kms_key" "tfstate" {
+  # checkov:skip=CKV2_AWS_64:Deferred - default key policy in use; custom least-privilege key policy planned as later hardening.
   description             = "This key is used to encrypt bucket objects"
   deletion_window_in_days = 10
   enable_key_rotation     = true
