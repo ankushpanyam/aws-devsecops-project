@@ -1,4 +1,8 @@
 resource "aws_s3_bucket" "cloudtrail" {
+  # checkov:skip=CKV_AWS_145:Encrypted with SSE-S3 (AES-256); KMS requires a key policy granting CloudTrail access - planned hardening.
+  # checkov:skip=CKV_AWS_18:Access logging would require a separate log bucket; CloudTrail already records S3 API calls on this bucket.
+  # checkov:skip=CKV_AWS_144:Cross-region replication not justified for a single-account dev log bucket; versioning and prevent_destroy protect against deletion.
+  # checkov:skip=CKV2_AWS_62:No downstream process needs to react to new log files.
 
   bucket = "ankush-devsecops-cloudtrail-logs-111"
 
@@ -53,6 +57,9 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
 }
 
 resource "aws_cloudtrail" "main" {
+  # checkov:skip=CKV_AWS_35:Deferred - logs encrypted with SSE-S3; dedicated CloudTrail KMS key planned as later hardening.
+  # checkov:skip=CKV2_AWS_10:Deferred - CloudWatch Logs integration planned later in Week 5 for alerting on suspicious events.
+  # checkov:skip=CKV_AWS_252:SNS log-delivery notifications not needed for a single-user project.
   name                          = local.cloudtrail_name
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
   is_multi_region_trail         = true
@@ -93,5 +100,30 @@ resource "aws_s3_bucket_versioning" "cloudtrail" {
   bucket = aws_s3_bucket.cloudtrail.id
   versioning_configuration {
     status = "Enabled"
+  }
+}
+
+
+
+resource "aws_s3_bucket_lifecycle_configuration" "cloudtrail" {
+  bucket = aws_s3_bucket.cloudtrail.id
+
+  rule {
+    id     = "expire-old-state-versions"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days           = 90
+      newer_noncurrent_versions = 10
+    }
+    expiration {
+      days = 365
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 }
