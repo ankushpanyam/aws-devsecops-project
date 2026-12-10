@@ -51,6 +51,29 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
             "aws:SourceArn" = local.cloudtrail_arn
           }
         }
+      },
+      {
+        Sid       = "AWSLogDeliveryAclCheck"
+        Effect    = "Allow"
+        Principal = { Service = "delivery.logs.amazonaws.com" }
+        Action    = "s3:GetBucketAcl"
+        Resource  = aws_s3_bucket.cloudtrail.arn
+        Condition = {
+          StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        }
+      },
+      {
+        Sid       = "AWSLogDeliveryWrite"
+        Effect    = "Allow"
+        Principal = { Service = "delivery.logs.amazonaws.com" }
+        Action    = "s3:PutObject"
+        Resource  = "${aws_s3_bucket.cloudtrail.arn}/vpc-flow-logs/AWSLogs/${data.aws_caller_identity.current.account_id}/*"
+        Condition = {
+          StringEquals = {
+            "s3:x-amz-acl"      = "bucket-owner-full-control"
+            "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+          }
+        }
       }
     ]
   })
@@ -109,7 +132,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "cloudtrail" {
   bucket = aws_s3_bucket.cloudtrail.id
 
   rule {
-    id     = "expire-old-state-versions"
+    id     = "expire-old-state-logs"
     status = "Enabled"
 
     filter {}
@@ -126,4 +149,17 @@ resource "aws_s3_bucket_lifecycle_configuration" "cloudtrail" {
       days_after_initiation = 7
     }
   }
+}
+
+
+resource "aws_flow_log" "main" {
+  log_destination      = "${aws_s3_bucket.cloudtrail.arn}/vpc-flow-logs/"
+  log_destination_type = "s3"
+  traffic_type         = "ALL"
+  vpc_id               = aws_vpc.main_vpc.id
+
+  tags = {
+    Name = "Ankush_vpc_flow_log"
+  }
+
 }

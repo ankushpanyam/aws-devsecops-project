@@ -1,5 +1,4 @@
 resource "aws_vpc" "main_vpc" {
-  # checkov:skip=CKV2_AWS_11:Deferred - VPC flow logs planned for Week 5 monitoring.
   cidr_block = "10.0.0.0/16"
 
 
