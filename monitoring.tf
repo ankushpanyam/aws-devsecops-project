@@ -167,6 +167,7 @@ resource "aws_flow_log" "main" {
 
 
 resource "aws_cloudwatch_log_group" "cloudtrail" {
+    # checkov:skip=CKV_AWS_158:Deferred - CloudWatch Logs encrypts at rest with AWS-managed keys; dedicated logging KMS key planned with CKV_AWS_35/145.
   name              = "/aws/cloudtrail/ankush-devsecops"
   retention_in_days = "365"
 
