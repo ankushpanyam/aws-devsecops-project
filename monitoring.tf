@@ -81,13 +81,14 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
 
 resource "aws_cloudtrail" "main" {
   # checkov:skip=CKV_AWS_35:Deferred - logs encrypted with SSE-S3; dedicated CloudTrail KMS key planned as later hardening.
-  # checkov:skip=CKV2_AWS_10:Deferred - CloudWatch Logs integration planned later in Week 5 for alerting on suspicious events.
   # checkov:skip=CKV_AWS_252:SNS log-delivery notifications not needed for a single-user project.
   name                          = local.cloudtrail_name
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
   is_multi_region_trail         = true
   include_global_service_events = true
   enable_log_file_validation    = true
+  cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
+  cloud_watch_logs_role_arn  = aws_iam_role.cloudtrail_cloudwatch.arn
 
   depends_on = [aws_s3_bucket_policy.cloudtrail]
 
@@ -162,4 +163,57 @@ resource "aws_flow_log" "main" {
     Name = "Ankush_vpc_flow_log"
   }
 
+}
+
+
+resource "aws_cloudwatch_log_group" "cloudtrail" {
+  name              = "/aws/cloudtrail/ankush-devsecops"
+  retention_in_days = "365"
+
+  tags = {
+    Name = "Ankush_cloudtrail_logs"
+  }
+}
+
+resource "aws_iam_role" "cloudtrail_cloudwatch" {
+  name = "Ankush_cloudtrail_cloudwatch_role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "AllowCloudTrailAssumeRole"
+        Effect    = "Allow"
+        Principal = { Service = "cloudtrail.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+        Condition = {
+          StringEquals = { "aws:SourceArn" = local.cloudtrail_arn }
+        }
+      }
+    ]
+  })
+
+  tags = {
+    Name = "Ankush_cloudtrail_cloudwatch_role"
+  }
+}
+
+resource "aws_iam_role_policy" "cloudtrail_cloudwatch" {
+  name = "Ankush_cloudtrail_cloudwatch_write"
+  role = aws_iam_role.cloudtrail_cloudwatch.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AllowWriteToCloudTrailLogGroup"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
+      }
+    ]
+  })
 }
