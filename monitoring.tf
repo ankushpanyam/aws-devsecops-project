@@ -235,3 +235,33 @@ resource "aws_sns_topic_subscription" "security_alert_email" {
   protocol  = "email"
   endpoint  = var.alert_email
 }
+
+
+resource "aws_cloudwatch_log_metric_filter" "root_usage" {
+  name           = "root-account-usage"
+  pattern        = "{ $.userIdentity.type = \"Root\" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != \"AwsServiceEvent\" }"
+  log_group_name = aws_cloudwatch_log_group.cloudtrail.name
+
+  metric_transformation {
+    name      = "RootAccountUsage"
+    namespace = "CISBenchmark"
+    value     = "1"
+  }
+}
+
+
+resource "aws_cloudwatch_metric_alarm" "root_usage" {
+  alarm_name          = "root-account-usage"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  evaluation_periods  = 1
+  metric_name         = "RootAccountUsage"
+  namespace           = "CISBenchmark"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 1
+  alarm_description   = "Root user activity detected"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.security_alert.arn]
+}
+
+
