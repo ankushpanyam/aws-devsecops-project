@@ -87,8 +87,8 @@ resource "aws_cloudtrail" "main" {
   is_multi_region_trail         = true
   include_global_service_events = true
   enable_log_file_validation    = true
-  cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
-  cloud_watch_logs_role_arn  = aws_iam_role.cloudtrail_cloudwatch.arn
+  cloud_watch_logs_group_arn    = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
+  cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cloudwatch.arn
 
   depends_on = [aws_s3_bucket_policy.cloudtrail]
 
@@ -167,7 +167,7 @@ resource "aws_flow_log" "main" {
 
 
 resource "aws_cloudwatch_log_group" "cloudtrail" {
-    # checkov:skip=CKV_AWS_158:Deferred - CloudWatch Logs encrypts at rest with AWS-managed keys; dedicated logging KMS key planned with CKV_AWS_35/145.
+  # checkov:skip=CKV_AWS_158:Deferred - CloudWatch Logs encrypts at rest with AWS-managed keys; dedicated logging KMS key planned with CKV_AWS_35/145.
   name              = "/aws/cloudtrail/ankush-devsecops"
   retention_in_days = "365"
 
@@ -217,4 +217,21 @@ resource "aws_iam_role_policy" "cloudtrail_cloudwatch" {
       }
     ]
   })
+}
+
+
+
+resource "aws_sns_topic" "security_alert" {
+  # checkov:skip=CKV_AWS_26:Deferred - alarm notifications require a customer-managed KMS key with a CloudWatch key policy; planned with the logging KMS key.
+
+  name = "ankush-devsecops-security-alerts"
+
+
+}
+
+
+resource "aws_sns_topic_subscription" "security_alert_email" {
+  topic_arn = aws_sns_topic.security_alert.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
 }
