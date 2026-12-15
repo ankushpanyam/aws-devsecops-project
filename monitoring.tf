@@ -237,31 +237,79 @@ resource "aws_sns_topic_subscription" "security_alert_email" {
 }
 
 
-resource "aws_cloudwatch_log_metric_filter" "root_usage" {
-  name           = "root-account-usage"
-  pattern        = "{ $.userIdentity.type = \"Root\" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != \"AwsServiceEvent\" }"
+resource "aws_cloudwatch_log_metric_filter" "cis" {
+  for_each       = local.cis_detections
+  name           = each.value.name
+  pattern        = each.value.pattern
   log_group_name = aws_cloudwatch_log_group.cloudtrail.name
 
   metric_transformation {
-    name      = "RootAccountUsage"
+    name      = each.value.metric
     namespace = "CISBenchmark"
     value     = "1"
   }
 }
 
-
-resource "aws_cloudwatch_metric_alarm" "root_usage" {
-  alarm_name          = "root-account-usage"
+resource "aws_cloudwatch_metric_alarm" "cis" {
+  for_each            = local.cis_detections
+  alarm_name          = each.value.name
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
-  metric_name         = "RootAccountUsage"
+  metric_name         = each.value.metric
   namespace           = "CISBenchmark"
   period              = 300
   statistic           = "Sum"
   threshold           = 1
-  alarm_description   = "Root user activity detected"
+  alarm_description   = each.value.description
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.security_alert.arn]
 }
 
+moved {
+  from = aws_cloudwatch_log_metric_filter.root_usage
+  to   = aws_cloudwatch_log_metric_filter.cis["root_usage"]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.root_usage
+  to   = aws_cloudwatch_metric_alarm.cis["root_usage"]
+}
+
+
+
+
+locals {
+  cis_detections = {
+    root_usage = {
+      name        = "root-account-usage"
+      metric      = "RootAccountUsage"
+      description = "Root user activity detected"
+      pattern     = "{ $.userIdentity.type = \"Root\" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != \"AwsServiceEvent\" }"
+    }
+    cloudtrail_changes = {
+      name        = "cloudtrail-changes"
+      metric      = "CloudTrailChanges"
+      description = "CloudTrail trail was created, updated, deleted, started, or stopped"
+      pattern     = "{ ($.eventName = CreateTrail) || ($.eventName = UpdateTrail) || ($.eventName = DeleteTrail) || ($.eventName = StartLogging) || ($.eventName = StopLogging) }"
+    }
+    iam_policy_changes = {
+      name        = "iam-policy-changes"
+      metric      = "IAMPolicyChanges"
+      description = "IAM policy was created, changed, attached, or detached"
+      pattern     = "{ ($.eventName = DeleteGroupPolicy) || ($.eventName = DeleteRolePolicy) || ($.eventName = DeleteUserPolicy) || ($.eventName = PutGroupPolicy) || ($.eventName = PutRolePolicy) || ($.eventName = PutUserPolicy) || ($.eventName = CreatePolicy) || ($.eventName = DeletePolicy) || ($.eventName = CreatePolicyVersion) || ($.eventName = DeletePolicyVersion) || ($.eventName = AttachRolePolicy) || ($.eventName = DetachRolePolicy) || ($.eventName = AttachUserPolicy) || ($.eventName = DetachUserPolicy) || ($.eventName = AttachGroupPolicy) || ($.eventName = DetachGroupPolicy) }"
+    }
+    security_group_changes = {
+      name        = "security-group-changes"
+      metric      = "SecurityGroupChanges"
+      description = "Security group was created, deleted, or had rules changed"
+      pattern     = "{ ($.eventName = AuthorizeSecurityGroupIngress) || ($.eventName = AuthorizeSecurityGroupEgress) || ($.eventName = RevokeSecurityGroupIngress) || ($.eventName = RevokeSecurityGroupEgress) || ($.eventName = CreateSecurityGroup) || ($.eventName = DeleteSecurityGroup) }"
+    }
+    console_login_failures = {
+      name        = "console-login-failures"
+      metric      = "ConsoleLoginFailures"
+      description = "Failed AWS console sign-in attempt"
+      pattern     = "{ ($.eventName = ConsoleLogin) && ($.errorMessage = \"Failed authentication\") }"
+    }
+  }
+}
 
