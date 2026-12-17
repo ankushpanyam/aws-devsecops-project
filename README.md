@@ -24,7 +24,48 @@ Runs on every push and pull request to `main` via GitHub Actions.
 
 ## Gate policy and triage
 
-The pipeline fails the build on any detected secret, any vulnerable Python dependency, any unskipped Checkov finding, or any fixable Critical vulnerability in the container image. Checkov findings were triaged individually: real gaps were fixed, and accepted risks are documented in code with `checkov:skip` comments explaining the reason (e.g., public subnets are intentional to avoid NAT gateway cost).
+The pipeline fails the build on any detected secret, any vulnerable Python dependency, any unskipped Checkov finding, or any fixable Critical vulnerability in the container image. Checkov findings were triaged individually: real gaps were fixed, and accepted risks are documented in code with `checkov:skip` comments explaining the reason (e.g., public subnets are intentional to avoid NAT gateway 
+cost).
+
+
+## Monitoring and detection
+
+### Logging
+- **CloudTrail:** multi-region trail with log file validation (proves logs weren't altered), recording every API call in the account. Logs are stored in a private, versioned S3 bucket with a 365-day lifecycle and streamed to CloudWatch Logs for real-time detection.
+- **VPC flow logs:** all network traffic metadata for the VPC, delivered to S3.
+
+### Detections
+CloudWatch metric filters watch the CloudTrail log stream, based on the CIS AWS Foundations Benchmark. Each one has an alarm that fires on a single matching event.
+
+| Alarm | What it catches | Why it matters |
+|---|---|---|
+| `root-account-usage` | Any activity by the root user | Root should almost never be used; activity may mean compromise |
+| `cloudtrail-changes` | CloudTrail modified, stopped, or deleted | Attackers disable logging to cover their tracks |
+| `iam-policy-changes` | IAM policies created, changed, or attached | Privilege escalation usually starts here |
+| `security-group-changes` | Security group rules added or removed | Could expose resources to the internet |
+| `console-login-failures` | Failed AWS console sign-ins | Possible password guessing |
+
+The detections are defined once in a `locals` map and created with `for_each`, so adding a new detection is one map entry.
+
+### Alerting
+All alarms notify an SNS topic with an email subscription. The email address is passed in as a Terraform variable whose value lives in a gitignored `terraform.tfvars`, so it never appears in the public repo.
+
+### Why not GuardDuty?
+GuardDuty was the first choice, but an AWS Organizations SCP on the Free plan explicitly denies it, and an explicit deny overrides any IAM permission. Instead of upgrading, I built the detections above myself, which also meant learning how they work under the hood.
+
+### Audit script
+`scripts/audit.py` is a read-only boto3 script that checks the live account for drift and common misconfigurations:
+- S3 buckets without Block Public Access fully enabled
+- Security groups that allow inbound traffic from `0.0.0.0/0`
+- IAM users without MFA
+- EC2 instances that don't require IMDSv2
+
+Run with `python scripts/audit.py`.
+
+### Testing it
+To prove both layers work, I created a temporary security group with SSH (port 22) open to `0.0.0.0/0`. The audit script flagged it (`[FAIL (1)] Security groups open to the internet`), and the `security-group-changes` alarm sent an email alert within minutes. I then deleted the group and the script returned to all PASS.
+
+
 
 ## Roadmap
 
@@ -32,5 +73,5 @@ The pipeline fails the build on any detected secret, any vulnerable Python depen
 - [x] **Week 2 – Infrastructure as Code:** secure S3 bucket (public access blocked, encryption, versioning), remote Terraform state, VPC with public/private subnets, least-privilege IAM roles
 - [x] **Week 3 – Application:** small Python API, containerized with Docker, deployed to AWS
 - [x] **Week 4 – Security Pipeline:** GitHub Actions workflow running Gitleaks (secrets), pip-audit (dependencies), Checkov (Terraform misconfigurations), and Trivy (container images); builds fail on secrets, vulnerable dependencies, unskipped misconfigurations, and fixable Critical image vulnerabilities
-- [ ] **Week 5 – Detection & Monitoring:** CloudTrail and GuardDuty, logs sent to a SIEM with detection rules, Python (boto3) script auditing for common misconfigurations
+- [x] **Week 5 – Detection & Monitoring:** CloudTrail and GuardDuty, logs sent to a SIEM with detection rules, Python (boto3) script auditing for common misconfigurations
 - [ ] **Week 6 – Documentation:** architecture diagram, security controls write-up, lessons learned
