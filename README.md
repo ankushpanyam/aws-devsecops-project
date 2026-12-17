@@ -75,3 +75,47 @@ To prove both layers work, I created a temporary security group with SSH (port 2
 - [x] **Week 4 – Security Pipeline:** GitHub Actions workflow running Gitleaks (secrets), pip-audit (dependencies), Checkov (Terraform misconfigurations), and Trivy (container images); builds fail on secrets, vulnerable dependencies, unskipped misconfigurations, and fixable Critical image vulnerabilities
 - [x] **Week 5 – Detection & Monitoring:** CloudTrail and GuardDuty, logs sent to a SIEM with detection rules, Python (boto3) script auditing for common misconfigurations
 - [ ] **Week 6 – Documentation:** architecture diagram, security controls write-up, lessons learned
+
+
+
+## Architecture
+
+### Build, deploy, and access
+```mermaid
+flowchart LR
+    Dev[Developer] -->|git push| GH[GitHub repo]
+    GH --> Scans["CI scans<br/>Gitleaks · pip-audit · Checkov · Trivy"]
+
+    Me["Me (my Mac)"] -->|docker push| ECR
+    Me --> SSM
+
+    subgraph AWS[AWS us-east-2]
+        ECR[(ECR<br/>devsecops-app)]
+        SSM[Session Manager]
+        subgraph VPC[VPC 10.0.0.0/16]
+            IGW[Internet Gateway] --> SG["Security group<br/>port 80 from my IP only"]
+            SG --> EC2["EC2 t3.micro<br/>IMDSv2 required"]
+            EC2 --> App["Docker container<br/>FastAPI"]
+        end
+        ECR -->|pull via IAM role| EC2
+        SSM -->|shell, no SSH| EC2
+    end
+
+    User[Browser] -->|HTTP GET| IGW
+```
+
+### Monitoring and detection
+
+```mermaid
+flowchart LR
+    Event["API call in the account<br/>e.g. security group change"] --> CT[CloudTrail]
+    CT --> S3[(S3 log bucket<br/>365-day retention)]
+    FL[VPC flow logs] --> S3
+    CT --> CWL[CloudWatch Logs]
+    CWL --> MF[5 CIS metric filters]
+    MF --> Alarm[CloudWatch alarms]
+    Alarm --> SNS[SNS topic]
+    SNS -->|email| Inbox[My inbox]
+
+    Audit["audit.py (boto3)"] -.->|read-only checks| APIs["S3 · EC2 · IAM APIs"]
+```
