@@ -1,4 +1,6 @@
-See [docs/security-controls.md](docs/security-controls.md) for every control and the threat it addresses.
+## Docs
+- [Security controls](docs/security-controls.md): every control and the threat it addresses
+- [Lessons learned](docs/lessons-learned.md): what broke, why, and how I fixed it
 
 # AWS DevSecOps Project
 
@@ -118,7 +120,7 @@ To prove both layers work, I created a temporary security group with SSH (port 2
 - [x] **Week 3 – Application:** small Python API, containerized with Docker, deployed to AWS
 - [x] **Week 4 – Security Pipeline:** GitHub Actions workflow running Gitleaks (secrets), pip-audit (dependencies), Checkov (Terraform misconfigurations), and Trivy (container images); builds fail on secrets, vulnerable dependencies, unskipped misconfigurations, and fixable Critical image vulnerabilities
 - [x] **Week 5 – Detection & Monitoring:** CloudTrail to S3 and CloudWatch Logs, VPC flow logs, 5 CIS benchmark alarms with SNS email alerts, and a boto3 audit script, tested end to end with a deliberately misconfigured security groupauditing for common misconfigurations
-- [ ] **Week 6 – Documentation:** architecture diagram, security controls write-up, lessons learned
+- [x] **Week 6 – Documentation:** architecture diagram, security controls write-up, lessons learned
 
 
 
